@@ -1,31 +1,31 @@
-# New Year 2027 利用上の注意・免責事項・プライバシーポリシー
+# New Year 2027 — Usage Notes, Disclaimer, and Privacy Policy
 
-本ページは、gapulが運営する年賀状作品「New Year 2027」の利用上の注意、免責事項、およびプライバシーポリシーをまとめたものです（2027年1月1日制定）。本ページは利用にあたっての案内であり、本作品へのアクセスや利用をもって何らかの規約への同意とみなすものではありません。
+This page summarizes the usage notes, disclaimer, and privacy policy for "New Year 2027," a New Year's card project operated by gapul (established January 1, 2027). It is provided for informational purposes only; accessing or using this project does not constitute agreement to any terms.
 
-SSHおよびcurlによる配信は、2027年1月8日0時（JST）までの公開を予定しています。Web版はその後も継続して公開する予定です。
+Delivery via SSH and curl is scheduled to remain available until 00:00 JST on January 8, 2027. The web version is planned to remain available thereafter.
 
-## 利用上の注意
+## Usage Notes
 
-作品内の画面に表示されるコマンドは演出です。SSHおよびcurlによる表示では端末制御を用いて画面を消去するため、作業中の表示が失われないよう新しいタブやウィンドウで実行し、更新済みの端末アプリをご利用ください。また、HTTP案内ページの内容やSSH・curlの出力をそのままシェルに渡して実行しないでください。端末での実行に不安がある場合は、Web版をご利用ください。
+Commands shown on screen within the project are visual effects only. Because SSH and curl delivery use terminal control sequences to clear the screen, run them in a new tab or window to avoid losing ongoing work, and use an up-to-date terminal application. Do not pass the contents of the HTTP guide page or the output from SSH or curl directly to a shell for execution. If you are uncomfortable running this in a terminal, please use the web version instead.
 
-SSH接続時は、接続先のホスト鍵がED25519の `SHA256:ss2KO91Fu4xRqU6w4D2Y5+lQyg6GEs2yGejDESNVOrQ` であることを照合してください。鍵の不一致などの警告が表示された場合やパスワードの入力を求められた場合は、直ちに接続を中止してください。なお、SSH接続ではポート転送やエージェント転送などの転送機能を無効にすることを推奨します。
+When connecting via SSH, verify that the server's ED25519 host key matches `SHA256:ss2KO91Fu4xRqU6w4D2Y5+lQyg6GEs2yGejDESNVOrQ`. If you see a key mismatch or similar warning, or if you are prompted for a password, disconnect immediately. Disabling forwarding features such as port forwarding and agent forwarding is also recommended when connecting via SSH.
 
-## 免責事項
+## Disclaimer
 
-本作品は無償で提供しており、予告なく中断、変更、または終了する場合があります。本作品の動作および安全性についてはいかなる保証も行いません。
+This project is provided free of charge and may be suspended, modified, or discontinued without notice. No warranties of any kind are made regarding its operation or security.
 
-本作品の利用または利用不能によって生じた損害のうち、運営者の責めに帰すことができない事由によるものについて、運営者は責任を負いません。なお、この定めは、法令に基づき運営者が負うべき責任を排除するものではありません。
+The operator is not liable for any damages arising from the use of or inability to use this project due to causes not attributable to the operator. Nothing in this notice excludes any liability imposed on the operator under applicable law.
 
-## プライバシーポリシー
+## Privacy Policy
 
-本作品では、作品の配信、利用状況の把握、不正利用の防止および障害対応を目的として、接続に必要な情報を処理します。
+This project processes information necessary for connections in order to deliver the project, understand usage, prevent abuse, and respond to incidents.
 
-Google Cloud上で稼働するSSH配信、旧URLからの転送、およびHTTP案内では接続元のIPアドレスを処理しますが、アプリケーションログに生のIPアドレスは記録しません。代わりに日付とIPアドレスから鍵付きハッシュで生成した日替わり識別子を用い、セッションID、日時、結果、所要時間、転送量を記録します。SSH接続については、これらに加えて端末の行数・列数およびフレーム数を記録します。これらを記録する専用のjournalは保存期間7日・上限32MBに設定していますが、ローテーションにより実際の保持期間や容量は前後する場合があります。
+SSH delivery, redirects from the old URL, and the HTTP guide page running on Google Cloud process client IP addresses, but raw IP addresses are not recorded in application logs. Instead, a daily rotating identifier generated with a keyed hash of the date and IP address is recorded along with the session ID, timestamp, outcome, duration, and transfer volume. For SSH connections, terminal rows, columns, and frame count are also recorded. The dedicated journal storing these records is configured with a 7-day retention period and a 32 MB limit, though actual retention and storage size may vary due to log rotation.
 
-Cloudflare Workers上で稼働するWeb版およびcurl配信では、接続元のIPアドレス、リクエスト情報、およびcurl利用時に任意で送信される端末サイズを処理します。独自のアクセスログの保存は行わず、集計された統計情報のみを利用します。また、本作品独自のCookie、広告、外部の解析タグは使用していません。
+The web version and curl delivery running on Cloudflare Workers process client IP addresses, request information, and optional terminal dimensions sent when using curl. No custom access logs are stored; only aggregated statistics are used. This project does not use its own cookies, advertisements, or third-party analytics tags.
 
-上記とは別に、利用している各クラウド事業者側で通信ログ等が記録・処理される場合があり、その取り扱いや保存期間は各事業者の定めによります。詳細は[Cloudflare プライバシーポリシー](https://www.cloudflare.com/privacypolicy/)および[Google Cloud プライバシーに関するお知らせ](https://cloud.google.com/terms/cloud-privacy-notice)をご確認ください。
+Separately, the underlying cloud providers may record and process traffic logs and related data in accordance with their own policies and retention periods. For details, see the [Cloudflare Privacy Policy](https://www.cloudflare.com/privacypolicy/) and the [Google Cloud Privacy Notice](https://cloud.google.com/terms/cloud-privacy-notice).
 
-## お問い合わせ
+## Contact
 
-本作品に関するお問い合わせ、削除のご相談、および安全上の連絡は、[作者のXアカウント（@gapul1729）](https://x.com/gapul1729)へご連絡ください。ご連絡の際、リプライなどの公開の場には個人情報や脆弱性の詳細を記載しないでください。
+For inquiries about this project, removal requests, or security reports, please contact [the author's X account (@gapul1729)](https://x.com/gapul1729). When reaching out, do not include personal information or vulnerability details in public spaces such as replies.

@@ -46,6 +46,14 @@ const frames = JSON.parse(gunzipSync(fs.readFileSync('../../frames.json.gz')));
     }
     for (const [width, height] of [[390,844],[1440,900],[844,390]]) {
       await page.setViewportSize({width,height});
+      await page.evaluate(() => {
+        const link = document.querySelector('a[href="/2027/info"]');
+        scrollTo(0, 0);
+        if (link.getBoundingClientRect().top < innerHeight) throw Error('notice overlaps playback');
+        scrollTo(0, document.body.scrollHeight);
+        if (link.getBoundingClientRect().bottom > innerHeight + 1) throw Error('notice unreachable');
+        scrollTo(0, 0);
+      });
       assert(await page.evaluate(() => {
         const t = document.querySelector('pre');
         const grid = getComputedStyle(t);
@@ -62,7 +70,7 @@ const frames = JSON.parse(gunzipSync(fs.readFileSync('../../frames.json.gz')));
         return sel.toString().includes('+ year = 2027') &&
           sel.toString().indexOf('あけまして') > sel.toString().indexOf('+ branch =') &&
           t.scrollWidth <= t.clientWidth + 1 && t.scrollHeight <= t.clientHeight + 1 &&
-          document.body.scrollWidth <= innerWidth && document.body.scrollHeight <= innerHeight;
+          document.body.scrollWidth <= innerWidth && t.getBoundingClientRect().bottom <= innerHeight && t.getBoundingClientRect().top >= 0;
       }));
     }
     assert.deepEqual(errors, []);

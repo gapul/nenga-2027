@@ -1,9 +1,8 @@
-@font-face{font-family:CalendarDots;unicode-range:U+2800-28FF;src:url(data:font/woff;base64,{{font}}) format('woff')}body{margin:0;display:grid;place-items:center;min-height:100dvh;background:#0a0a09;color:#f1e8d2}
+@font-face{font-family:CalendarDots;unicode-range:U+2800-28FF;src:url(data:font/woff;base64,{{font}}) format('woff')}body{margin:0;display:grid;place-items:center;grid-template-rows:100dvh auto;background:#0a0a09;color:#f1e8d2}
 pre{margin:0;font:min(2vw,2.62dvh,25px)/1.2 CalendarDots,Menlo,Consolas,monospace;width:48em;white-space:normal;font-variant-ligatures:none;text-size-adjust:none;-webkit-text-size-adjust:none}
 pre>span{display:block;height:1.2em;white-space:pre}
 pre span span{display:inline-block;width:.6em;text-align:center;vertical-align:top}
 pre span .wide{width:1.2em;font-family:"Noto Sans CJK JP","Hiragino Sans","Yu Gothic",sans-serif}
 ::selection{background:#544f46;color:white}
-body>a{position:fixed;bottom:0;right:1vw;color:#b9b3a4;font:clamp(10px,1.7dvh,13px)/1.5 sans-serif;text-underline-offset:2px}
+body>a{padding:1.25rem 1rem;text-align:center;color:#b9b3a4;font:13px/1.5 sans-serif;text-underline-offset:2px}
 body>a:is(:hover,:focus){color:white}
-@media(max-height:560px){body{min-height:calc(100dvh - 24px);padding-bottom:24px}body>a{position:absolute}pre{font-size:min(2vw,calc((100dvh - 26px)/43),25px)}}

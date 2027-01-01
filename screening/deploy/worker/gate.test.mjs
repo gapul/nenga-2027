@@ -37,8 +37,8 @@ test('notice is readable without scripts even after the terminal cutoff', async 
   assert.equal(r.status, 200);
   assert.match(r.headers.get('Content-Security-Policy'), /default-src 'none'/);
   const body = await r.text();
-  assert.match(body, /プライバシー/);
-  assert.match(body, /免責/);
+  assert.match(body, /Privacy Policy/);
+  assert.match(body, /Disclaimer/);
   assert.doesNotMatch(body, /<script/i);
   assert.equal(await (await read('HEAD')).text(), '');
   assert.equal((await read('POST')).status, 405);
