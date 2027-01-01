@@ -15,6 +15,7 @@ id_ed25519*
 *.env
 !screening/deploy/screening.env
 !screening/deploy/screening-web.env
+!screening/deploy/screening-hint.env
 credentials*.json
 *service-account*.json
 *.tfstate*

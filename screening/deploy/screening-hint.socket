@@ -1,0 +1,9 @@
+[Unit]
+ConditionPathExists=!/var/lib/screening-locks/screening-hint
+Description=First Dream public HTTP hint listener
+StopWhenUnneeded=yes
+
+[Socket]
+ListenStream=80
+Accept=no
+Backlog=32

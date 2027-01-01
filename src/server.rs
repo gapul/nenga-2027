@@ -29,7 +29,7 @@ use tokio::{
 
 pub struct Options {
     pub listen: String,
-    pub key: PathBuf,
+    pub key: Option<PathBuf>,
     pub cert: Option<PathBuf>,
     pub state: PathBuf,
     pub until: DateTime<FixedOffset>,
@@ -415,15 +415,14 @@ pub async fn run(opts: Options, film: Arc<film::Film>) -> Result<()> {
         global: Window::new(Instant::now()),
         peers: HashMap::new(),
     }));
-    let tls = opts
-        .cert
-        .as_ref()
-        .map(|cert| web::tls(cert, &opts.key))
-        .transpose()?;
-    let key = if tls.is_none() {
-        Some(Arc::new(russh::keys::load_secret_key(&opts.key, None)?))
-    } else {
-        None
+    let (tls, key) = match (&opts.cert, &opts.key) {
+        (Some(cert), Some(key)) => (Some(web::tls(cert, key)?), None),
+        (None, Some(key)) => (
+            None,
+            Some(Arc::new(russh::keys::load_secret_key(key, None)?)),
+        ),
+        (None, None) => (None, None),
+        _ => anyhow::bail!("missing TLS key"),
     };
     let ln = listener(&opts.listen)?;
     #[cfg(unix)]
@@ -446,7 +445,11 @@ pub async fn run(opts: Options, film: Arc<film::Film>) -> Result<()> {
             k.public_key().fingerprint(russh::keys::HashAlg::Sha256)
         )
     } else {
-        eprintln!("https {}", ln.local_addr()?)
+        eprintln!(
+            "{} {}",
+            if tls.is_some() { "https" } else { "http-hint" },
+            ln.local_addr()?
+        )
     }
     let mut last_drop = None;
     let mut tasks = tokio::task::JoinSet::new();
@@ -493,9 +496,11 @@ pub async fn run(opts: Options, film: Arc<film::Film>) -> Result<()> {
             let future = async {
                 if let Some(key) = key {
                     ssh::serve(wire, key, film, stats.clone()).await
-                } else {
+                } else if let Some(tls) = tls {
                     stats.http("pending");
-                    web::serve(wire, tls.unwrap(), film, stats.clone(), opts.curl_only).await
+                    web::serve(wire, tls, film, stats.clone(), opts.curl_only).await
+                } else {
+                    web::hint(wire, &stats).await
                 }
             };
             if tokio::time::timeout(limit, future).await.is_err() {

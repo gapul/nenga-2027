@@ -36,6 +36,7 @@ impl Notification {
         let body = match service {
             "screening" => r#"{"event":"screening_failed","service":"screening"}"#,
             "screening-web" => r#"{"event":"screening_failed","service":"screening-web"}"#,
+            "screening-hint" => r#"{"event":"screening_failed","service":"screening-hint"}"#,
             _ => return None,
         };
         // Accept only an ASCII HTTPS authority plus an optional path and query.
@@ -181,7 +182,7 @@ mod tests {
 
     #[test]
     fn fixed_payload_and_authority() {
-        for service in ["screening", "screening-web"] {
+        for service in ["screening", "screening-web", "screening-hint"] {
             let n = Notification::new(service, "https://[::1]:4443/hook?token=abc%20def").unwrap();
             assert_eq!(n.host, "::1");
             assert_eq!(n.port, 4443);

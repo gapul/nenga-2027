@@ -26,6 +26,7 @@ fn main() -> Result<()> {
     let mut state = PathBuf::from("state");
     let mut budget = 700_000_000;
     let mut curl_only = false;
+    let mut hint = false;
     while let Some(arg) = args.next() {
         let mut value = || {
             args.next()
@@ -35,7 +36,7 @@ fn main() -> Result<()> {
             "--help" | "-h" => {
                 println!(
                     "nenga [--start SEC] [--loop] | --frame SEC | export | --html
-nenga serve -until RFC3339 -key PATH [-listen 127.0.0.1:2222|systemd]
+nenga serve -until RFC3339 (-key PATH | -http-hint) [-listen 127.0.0.1:2222|systemd]
             [-cert PATH] [-curl-only] [-state DIR] [-budget BYTES]"
                 );
                 return Ok(());
@@ -65,6 +66,7 @@ nenga serve -until RFC3339 -key PATH [-listen 127.0.0.1:2222|systemd]
             "-key" | "--key" => key = Some(PathBuf::from(value()?)),
             "-budget" | "--budget" => budget = value()?.parse()?,
             "-until" | "--until" => until = Some(chrono::DateTime::parse_from_rfc3339(&value()?)?),
+            "-http-hint" => hint = true,
             "-curl-only" | "--curl-only" => curl_only = true,
             _ => bail!("unknown argument: {arg}"),
         }
@@ -76,10 +78,14 @@ nenga serve -until RFC3339 -key PATH [-listen 127.0.0.1:2222|systemd]
             "invalid service arguments"
         );
         ensure!(!curl_only || cert.is_some(), "curl requires TLS");
+        ensure!(
+            hint == key.is_none() && !(hint && cert.is_some()),
+            "specify a key or -http-hint, exclusively"
+        );
         let opts = server::Options {
             listen,
             state,
-            key: key.context("missing -key")?,
+            key,
             cert,
             budget,
             until: until.context("missing -until")?,
@@ -91,7 +97,7 @@ nenga serve -until RFC3339 -key PATH [-listen 127.0.0.1:2222|systemd]
             .block_on(server::run(opts, Arc::new(film)));
     }
     ensure!(
-        cert.is_none() && key.is_none() && until.is_none() && !curl_only,
+        cert.is_none() && key.is_none() && until.is_none() && !curl_only && !hint,
         "use nenga serve"
     );
     ensure!(

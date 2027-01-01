@@ -19,7 +19,7 @@ def directives(filename, key):
 
 class LifecycleTest(unittest.TestCase):
     def test_activation(self):
-        for name in ("screening", "screening-web"):
+        for name in ("screening", "screening-web", "screening-hint"):
             with self.subTest(name=name):
                 service = name + ".service"
                 socket = name + ".socket"
@@ -48,7 +48,7 @@ class LifecycleTest(unittest.TestCase):
         ])
 
     def test_stop_hook(self):
-        for name in ("screening", "screening-web"):
+        for name in ("screening", "screening-web", "screening-hint"):
             hook, = directives(name + ".service", "ExecStopPost")
             command, option, script = shlex.split(hook)
             self.assertEqual((command, option), ("+:/bin/sh", "-c"))

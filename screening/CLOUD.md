@@ -6,6 +6,7 @@
 |---|---|---|
 | ssh sheep@2027.gapul.net | Compute Engine の固定 IPv4、DNS only | TCP 22、上映専用 |
 | https://2027.gapul.net | 同じ IPv4、DNS only | TCP 443、旧URLからWorkersへの転送のみ |
+| `curl 2027.gapul.net` | 同じ IPv4（DNS only） | TCP 80 で再生コマンドの案内のみを返却（HTTP のためシェルにパイプしないこと） |
 | https://newyear.gapul.net/2027 | Workers Custom Domain | ブラウザにはHTML、curlには端末ストリーム |
 
 curl は `https://newyear.gapul.net/2027/curl` でも再生できる。Wrangler でのビルド時に `stage.sh` が `public/index.html`、`public/_headers`、および高さ24〜30行の7種類の curl 用データを `.dist` に集約する。`run_worker_first` を有効にしており、SSH と curl の期限後もWeb版用に Worker とドメインを維持する。

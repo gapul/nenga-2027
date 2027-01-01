@@ -1,0 +1,54 @@
+[Unit]
+ConditionPathExists=!/var/lib/screening-locks/screening-hint
+Description=First Dream HTTP hint
+OnFailure=screening-alarm@screening-hint.service
+Requires=screening-hint.socket
+After=screening-hint.socket
+
+[Service]
+Type=exec
+Sockets=screening-hint.socket
+DynamicUser=yes
+StateDirectory=screening-hint
+StateDirectoryMode=0700
+EnvironmentFile=/etc/screening-hint/screening-hint.env
+# Only the service manager can create or clear this root-owned marker.
+ExecStartPre=+/usr/bin/mkdir -m 0700 /var/lib/screening-locks/screening-hint
+ExecStartPre=+/usr/bin/sync -f /var/lib/screening-locks
+ExecStartPre=/usr/local/libexec/verify-screening
+ExecStopPost=+:/bin/sh -c 'if [ "$SERVICE_RESULT" = success ] && [ "$EXIT_CODE" = exited ] && [ "$EXIT_STATUS" = 0 ]; then /usr/bin/rmdir /var/lib/screening-locks/screening-hint && /usr/bin/sync -f /var/lib/screening-locks; fi'
+ExecStart=/usr/local/libexec/screening -listen systemd -http-hint -state /var/lib/screening-hint -until ${END_AT} -budget ${BUDGET}
+Restart=no
+TimeoutStopSec=5
+LogNamespace=screening
+UMask=0077
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+SystemCallArchitectures=native
+# NSS may use local UNIX sockets for ssh-keygen's DynamicUser lookup.
+# The server blocks socket and connect via seccomp before accepting clients.
+SystemCallFilter=~@mount @reboot @swap @raw-io @debug
+SystemCallErrorNumber=EPERM
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+LimitCORE=0
+LimitNOFILE=128
+TasksMax=64
+MemoryMax=96M
+CPUQuota=25%
+
+[Install]
+WantedBy=multi-user.target

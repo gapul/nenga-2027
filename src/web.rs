@@ -1,4 +1,4 @@
-//! TLS 1.3 only. Exactly one bounded request per connection, no request bodies.
+//! TLS 1.3 playback and an isolated plaintext command hint. Exactly one bounded request per connection, no request bodies.
 use crate::{
     film::{Film, closing},
     server::{Stats, Wire},
@@ -112,7 +112,65 @@ fn route(data: &[u8], curl_only: bool) -> Option<Route> {
         _ => Route::Error("404 Not Found"),
     })
 }
-const MOVED: &str = "curl -fsSN https://newyear.gapul.net/2027/curl\r\n";
+const MOVED: &str =
+    "curl -sN -H \"X-Terminal-Size: $(stty size)\" https://newyear.gapul.net/2027\n";
+
+pub async fn hint(mut conn: Wire, stats: &Stats) -> Result<()> {
+    stats.http("hint");
+    timeout(Duration::from_secs(4),async {
+        let mut buf = [0;4096];
+        let mut n=0;
+        loop {
+            ensure!(n < buf.len(), "header too large");
+            let got=conn.read(&mut buf[n..]).await?;
+            ensure!(got>0,"eof");
+            n+=got;
+            if let Some((status,body,head))=hint_response(&buf[..n]) {
+                let header=format!("HTTP/1.1 {status}\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: {}\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n",body.len());
+                conn.write_all(header.as_bytes()).await?;
+                if !head {
+                    conn.write_all(body.as_bytes()).await?;
+                    stats.bytes(body.len());
+                }
+                conn.shutdown().await?;
+                stats.finish(if body.is_empty() {"rejected"} else {"delivered"});
+                return Ok(());
+            }
+        }
+    }).await?
+}
+
+fn hint_response(buf: &[u8]) -> Option<(&'static str, &'static str, bool)> {
+    let mut headers = [httparse::EMPTY_HEADER; 32];
+    let mut req = httparse::Request::new(&mut headers);
+    let bad = Some(("400 Bad Request", "", true));
+    match req.parse(buf) {
+        Ok(httparse::Status::Partial) => return None,
+        Ok(httparse::Status::Complete(n)) if n == buf.len() => {}
+        _ => return bad,
+    }
+    let mut hosts = req
+        .headers
+        .iter()
+        .filter(|h| h.name.eq_ignore_ascii_case("Host"));
+    if req.version != Some(1)
+        || !hosts.next().is_some_and(|h| {
+            h.value.eq_ignore_ascii_case(b"2027.gapul.net")
+                || h.value.eq_ignore_ascii_case(b"2027.gapul.net:80")
+        })
+        || hosts.next().is_some()
+        || req.headers.iter().any(|h| {
+            h.name.eq_ignore_ascii_case("Content-Length")
+                || h.name.eq_ignore_ascii_case("Transfer-Encoding")
+        })
+    {
+        return bad;
+    }
+    if req.path != Some("/") || !matches!(req.method, Some("GET" | "HEAD")) {
+        return Some(("404 Not Found", "", true));
+    }
+    Some(("200 OK", MOVED, req.method == Some("HEAD")))
+}
 fn headers(route: &Route) -> String {
     let moved = format!(
         "Location: https://newyear.gapul.net/2027/curl\r\nVary: User-Agent\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: {}\r\n",
@@ -210,6 +268,30 @@ pub async fn serve(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn fixed_hint() {
+        let get = b"GET / HTTP/1.1\r\nHost: 2027.gapul.net\r\n\r\n";
+        assert_eq!(hint_response(get), Some(("200 OK", MOVED, false)));
+        assert_eq!(hint_response(&get[..12]), None);
+        assert_eq!(
+            hint_response(b"HEAD / HTTP/1.1\r\nHost: 2027.gapul.net:80\r\n\r\n"),
+            Some(("200 OK", MOVED, true))
+        );
+        for r in [
+            "GET /x HTTP/1.1",
+            "POST / HTTP/1.1",
+            "GET / HTTP/1.1\r\nHost: other",
+            "GET / HTTP/1.1\r\nContent-Length: 3",
+        ] {
+            assert_eq!(
+                hint_response(format!("{r}\r\nHost: 2027.gapul.net\r\n\r\n").as_bytes())
+                    .unwrap()
+                    .1,
+                ""
+            );
+        }
+    }
+
     #[test]
     fn terminal_size() {
         for (value, expected) in [

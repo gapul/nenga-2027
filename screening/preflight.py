@@ -82,7 +82,7 @@ def edition(frames):
 def main():
     now = dt.datetime.now(JST)
     report = {}
-    for name, limit in (("screening", 400000000), ("screening-web", 300000000)):
+    for name, limit in (("screening", 400000000), ("screening-web", 300000000), ("screening-hint", 10000000)):
         data = (ROOT / "deploy" / (name + ".env")).read_text()
         report[name] = settings_ok(data, now, limit)
     record = json.loads((ROOT / RECORD).read_text())

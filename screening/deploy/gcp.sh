@@ -41,7 +41,7 @@ compute networks subnets create "$name" --network="$name" --region="$region" --r
 compute firewall-rules create "$name-iap" --network="$name" --direction=INGRESS --action=ALLOW \
     --source-ranges=35.235.240.0/20 --target-tags="$name" --rules=tcp:22,tcp:2222
 compute firewall-rules create "$name-public" --disabled --network="$name" --direction=INGRESS \
-    --action=ALLOW --source-ranges=0.0.0.0/0 --target-tags="$name-public" --rules=tcp:22,tcp:443
+    --action=ALLOW --source-ranges=0.0.0.0/0 --target-tags="$name-public" --rules=tcp:22,tcp:80,tcp:443
 compute addresses create "$name" --region="$region"
 ip=$(compute addresses describe "$name" --region="$region" --format='value(address)')
 if [ "$mode" = plan ]; then ip=RESERVED_ADDRESS; fi
