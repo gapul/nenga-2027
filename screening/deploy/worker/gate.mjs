@@ -9,11 +9,14 @@ export default {
     const deny = status => new Response(null, {
       status, headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }
     });
-    if (hostname !== 'newyear.gapul.net' || !['/2027', '/2027/', '/2027/curl', '/2027/info'].includes(pathname)) return deny(404);
+    if (hostname !== 'newyear.gapul.net' || !['/2027', '/2027/', '/2027/curl', '/2027/info', '/2027/sunrise.png'].includes(pathname)) return deny(404);
     if (!['GET', 'HEAD'].includes(request.method)) {
       const response = deny(405);
       response.headers.set('Allow', 'GET, HEAD');
       return response;
+    }
+    if (pathname === '/2027/sunrise.png') {
+      return env.ASSETS.fetch(new Request('https://newyear.gapul.net/sunrise.png', { method: request.method }));
     }
     if (pathname === '/2027/info') return info(request.method);
     if (pathname === '/2027/curl' || request.headers.get('User-Agent')?.startsWith('curl/')) {

@@ -167,14 +167,31 @@ fn worker(frames: &[Vec<String>]) -> Result<(String, String)> {
         hash(script),
         hash(&style)
     );
+    let icon = B64.encode(include_bytes!("../screening/deploy/worker/sheep.svg"));
     let html = format!(
-        r#"<!doctype html><html lang="ja"><meta charset="utf-8">
+        r##"<!doctype html><html lang="ja"><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="{policy}">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>2027</title><link rel="icon" href="data:,"><style>{style}</style>
+<title>New Year 2027 — gapul</title>
+<link rel="canonical" href="https://newyear.gapul.net/2027">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,{icon}">
+<meta name="theme-color" content="#0a0a09">
+<meta property="og:type" content="website">
+<meta property="og:title" content="New Year 2027 — gapul">
+<meta property="og:url" content="https://newyear.gapul.net/2027">
+<meta property="og:image" content="https://newyear.gapul.net/2027/sunrise.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="水面に反射する赤い初日の出と白い羊たちのドット絵">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="New Year 2027 — gapul">
+<meta name="twitter:image" content="https://newyear.gapul.net/2027/sunrise.png">
+<meta name="twitter:image:alt" content="水面に反射する赤い初日の出と白い羊たちのドット絵">
+<style>{style}</style>
 <body><pre aria-label="2027年の年賀状" data-changes="{data}"></pre>
 <a href="/2027/info">利用上の注意・免責事項・プライバシーポリシー</a>
-<noscript>再生にはJavaScriptが必要です。</noscript><script>{script}</script></body></html>"#
+<noscript>再生にはJavaScriptが必要です。</noscript><script>{script}</script></body></html>"##
     );
     let headers = format!(
         "/*\n  Content-Security-Policy: {policy}; frame-ancestors 'none'\n  X-Content-Type-Options: nosniff\n  X-Frame-Options: DENY\n  Referrer-Policy: no-referrer\n  Permissions-Policy: camera=(), microphone=(), geolocation=()\n  Cache-Control: no-store\n"

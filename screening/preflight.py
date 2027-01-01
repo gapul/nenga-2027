@@ -28,6 +28,7 @@ REQUIRED = (
     "screening/player.js", "screening/frames.json.gz", "screening/deploy/verify-screening",
     "examples/worker_streams.rs", "screening/deploy/worker/stream.mjs", "screening/deploy/worker/stage.sh",
     "screening/deploy/worker/info.mjs", "screening/deploy/worker/gate.mjs", "screening/deploy/worker/player.js", "screening/deploy/worker/style.css",
+    "screening/deploy/worker/sheep.svg", "screening/deploy/worker/sunrise.png",
     "screening/deploy/worker/dots.woff", "screening/deploy/worker/wrangler.jsonc",
     "screening/deploy/worker/wrangler.public.jsonc",
     "screening/deploy/worker/public/index.html", "screening/deploy/worker/public/_headers",

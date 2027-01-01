@@ -53,3 +53,17 @@ test('published notice matches the repository copy', async () => {
   assert.equal(page.replace(/<[^>]+>/g, '').trim(),
     md.replace(/^#+ /gm, '').replaceAll('`', '').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replaceAll('\n\n', '\n').trim());
 });
+
+test('social preview stays available after cutoff and serves only the published image', async t => {
+  t.mock.method(Date, 'now', () => Date.parse('2027-02-01T00:00:00Z'));
+  const fetch = (path, method) => gate.fetch(new Request('https://newyear.gapul.net' + path, {
+    method, headers: { 'User-Agent': 'curl/8' }
+  }), { ASSETS: { fetch: req => req } });
+  for (const method of ['GET', 'HEAD']) {
+    const req = await fetch('/2027/sunrise.png', method);
+    assert.equal(req.url, 'https://newyear.gapul.net/sunrise.png');
+    assert.equal(req.method, method);
+  }
+  assert.equal((await fetch('/sunrise.png', 'GET')).status, 404);
+  assert.equal((await fetch('/2027/sunrise.png', 'POST')).status, 405);
+});
