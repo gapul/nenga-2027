@@ -245,6 +245,9 @@ fn config(key: &PrivateKey) -> Arc<server::Config> {
     cfg.methods = MethodSet::from(&[MethodKind::None][..]);
     cfg.max_auth_attempts = 1;
     cfg.max_channels = 1;
+    // Negotiate only delayed compression when requested by OpenSSH (-C).
+    cfg.preferred.compression =
+        std::borrow::Cow::Borrowed(&[russh::compression::NONE, russh::compression::ZLIB_LEGACY]);
     cfg.window_size = 65536;
     // With a single queue slot, enqueueing CLOSE requires EOF to have
     // been consumed, after the final data and exit status were flushed.

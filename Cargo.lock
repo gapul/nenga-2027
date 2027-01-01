@@ -995,6 +995,7 @@ dependencies = [
  "digest",
  "ed25519-dalek",
  "enum_dispatch",
+ "flate2",
  "futures",
  "getrandom 0.4.3",
  "hex-literal",

@@ -6,19 +6,29 @@ export function viewport(value) {
   if (!m) return null;
   const rows = Number(m[1]), cols = Number(m[2]);
   if (rows < 24 || rows > 256 || cols < 80 || cols > 512) return null;
-  const h = Math.min(rows, 50, 10 + Math.floor(cols / 4));
-  const w = Math.max(80, (h - 10) * 4);
+  const h = Math.min(rows, 30);
+  const w = 80;
   return { rows, cols, h, w };
 }
 
 export function playback(bytes, { rows, cols, h, w }, now = Date.now, wait = ms => new Promise(resolve => setTimeout(resolve, ms))) {
   const move = (y, x) => encoder.encode('\x1b[' + y + ';' + x + 'H');
-  const prefix = [new Uint8Array()];
-  for (let i = 1; i <= h; i++) {
-    prefix[i] = move(i + Math.floor((rows - h) / 2), 1 + Math.floor((cols - w) / 2));
+  const prefix = new Map([[0, new Uint8Array()], [51 << 8, move(rows, cols)], [52 << 8, move(rows, 1)]]);
+  function position(row, col) {
+    const key = row * 256 + col;
+    let result = prefix.get(key);
+    if (result) return result;
+    const y = row & 127;
+    if (y < 1 || y > h || col < 1 || col > w) throw Error('invalid coordinate');
+    if (row & 128) {
+      if (col !== 1) throw Error('invalid transcript');
+      result = move(rows - h + y, 1);
+    } else {
+      result = move(y + Math.floor((rows - h) / 2), col + Math.floor((cols - w) / 2));
+    }
+    prefix.set(key, result);
+    return result;
   }
-  prefix[51] = move(rows, cols);
-  prefix[52] = move(rows, 1);
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.length);
   let offset = 0, frame = 0, stopped = false;
   const start = now();
@@ -33,15 +43,12 @@ export function playback(bytes, { rows, cols, h, w }, now = Date.now, wait = ms 
         const delay = due - now();
         if (delay > 0) await wait(delay);
         if (stopped) return;
-        const chunk = new Uint8Array(end - offset + 600);
+        const chunk = new Uint8Array((end - offset) * 3);
         let n = 0;
-        if (frame === 1 && h === 30 && rows > 30) {
-          n = encoder.encodeInto('\x1b[48;2;10;10;9m', chunk).written;
-        }
         while (offset < end) {
-          const cursor = prefix[bytes[offset]];
-          const size = view.getUint16(offset + 1, true);
-          offset += 3;
+          const cursor = position(bytes[offset], bytes[offset + 1]);
+          const size = view.getUint16(offset + 2, true);
+          offset += 4;
           if (!cursor || offset + size > end) throw Error('invalid frame');
           chunk.set(cursor, n);
           n += cursor.length;

@@ -224,6 +224,70 @@ fn ascii_row(row: &str, index: usize) -> Result<String> {
     Ok(line)
 }
 
+type Cell<'a> = (char, &'a str);
+fn dot_line<'a>(s: &'a str, cells: &mut [Cell<'a>; 80]) -> Option<usize> {
+    let mut n = 0;
+    for (i, run) in no_erase(s).split('\x1b').enumerate() {
+        let (ink, text) = if i == 0 {
+            ("", run)
+        } else {
+            run.split_once('m')?
+        };
+        for ch in text.chars() {
+            if ch != ' ' && !is_dot(ch) {
+                return None;
+            }
+            if ch != ' ' {
+                cells[n] = (ch, ink);
+            }
+            n += 1;
+        }
+    }
+    Some(n)
+}
+
+// Only the dot plane uses one-cell spans. Japanese text stays on whole rows
+// so a cursor move never splits a wide character or a combining sequence.
+fn dots<'a>(
+    out: &mut String,
+    last: &mut &'a str,
+    line: &'a str,
+    old: &str,
+    y: usize,
+    x: u32,
+) -> bool {
+    let mut now = [(' ', ""); 80];
+    let mut before = [(' ', ""); 80];
+    let Some(a) = dot_line(line, &mut now) else {
+        return false;
+    };
+    let Some(b) = dot_line(old, &mut before) else {
+        return false;
+    };
+    let mut next = None;
+    for i in 0..a.max(b) {
+        if now[i] == before[i] {
+            continue;
+        }
+        let from = match next {
+            Some(start) if i - start <= 2 => start,
+            _ => {
+                write!(out, "\x1b[{y};{}H", x + i as u32).unwrap();
+                i
+            }
+        };
+        for &(ch, ink) in &now[from..=i] {
+            if !ink.is_empty() && ink != *last {
+                write!(out, "\x1b{ink}m").unwrap();
+                *last = ink;
+            }
+            out.push(ch);
+        }
+        next = Some(i + 1);
+    }
+    true
+}
+
 pub struct Film {
     pub frames: Vec<Vec<String>>,
     ascii: Vec<Vec<String>>,
@@ -311,85 +375,20 @@ impl Film {
         rows
     }
 
-    // The top 20 rows are a 160 x 80 dot canvas. Keep the transcript in
-    // native cells and cap the work per connection at twice the source scale.
-    fn viewport(
-        &self,
-        index: usize,
-        rows: usize,
-        ascii: bool,
-        width: usize,
-        height: usize,
-    ) -> Vec<Cow<'_, str>> {
-        let mut lines = self.layout(index, rows, ascii);
-        if height == 20 {
-            return lines;
-        }
-        let pad = " ".repeat((width - 80) / 2);
-        let text = |line: &Cow<'_, str>| Cow::Owned(format!("{pad}{line}"));
-        let mut grid = [[(0u8, ""); 80]; 20];
-        // In the final diff the first log row occupies the bottom artwork row.
-        let art_rows = if self.frames[index][19].contains("calendar.toml") {
-            19
+    pub fn art_rows(&self, index: usize, h: usize) -> usize {
+        let src = &self.frames[index];
+        if src[19].contains("Edited calendar.toml") {
+            match h {
+                24 | 25 => 18,
+                26 | 27 => 19,
+                28 | 29 => h - 10,
+                _ => h - 11,
+            }
+        } else if src[..20].iter().any(|s| s.chars().any(is_dot)) {
+            h.saturating_sub(10).max(20)
         } else {
-            20
-        };
-        for (y, line) in self.frames[index][..art_rows].iter().enumerate() {
-            let mut x = 0;
-            for run in no_erase(line).split('\x1b').filter(|s| !s.is_empty()) {
-                let (ink, chars) = run.split_once('m').unwrap_or(("", run));
-                for c in chars.chars() {
-                    if c != ' ' && !is_dot(c) {
-                        // Mixed text during the handoff stays intact.
-                        let mut result = vec![Cow::Borrowed(""); height - 20];
-                        result.extend(lines.iter().map(text));
-                        return result;
-                    }
-                    grid[y][x] = (if c == ' ' { 0 } else { c as u8 }, ink);
-                    x += 1;
-                }
-            }
+            0
         }
-        const BITS: [[u8; 2]; 4] = [[1, 8], [2, 16], [4, 32], [64, 128]];
-        let mut result = Vec::with_capacity(height + 10);
-        for y in 0..height {
-            let mut line = String::new();
-            let mut last = "";
-            for x in 0..width {
-                let mut mask = 0u8;
-                let mut color = "";
-                for (dy, bits) in BITS.iter().enumerate() {
-                    let sy = ((y * 4 + dy) * 2 + 1) * 20 / (2 * height);
-                    for (dx, bit) in bits.iter().enumerate() {
-                        let sx = ((x * 2 + dx) * 2 + 1) * 80 / (2 * width);
-                        let (dots, ink) = grid[sy / 4][sx / 2];
-                        if dots & BITS[sy % 4][sx % 2] != 0 {
-                            mask |= bit;
-                            color = ink;
-                        }
-                    }
-                }
-                if mask == 0 {
-                    line.push(' ');
-                    continue;
-                }
-                if ascii {
-                    let palette = ramp(color.trim_start_matches('[')).unwrap_or(WHITE);
-                    line.push(palette[mask.count_ones() as usize] as char);
-                } else {
-                    if color != last && !color.is_empty() {
-                        write!(line, "\x1b{color}m").unwrap();
-                        last = color;
-                    }
-                    line.push(char::from_u32(0x2800 + mask as u32).unwrap());
-                }
-            }
-            line.truncate(line.trim_end().len());
-            result.push(Cow::Owned(line));
-        }
-        result.truncate(height - (20 - art_rows));
-        result.extend(lines.drain(art_rows..).map(|line| text(&line)));
-        result
     }
 
     pub fn render(
@@ -403,7 +402,7 @@ impl Film {
         let (cols, rows) = bounds(cols, rows);
         let mut out = String::new();
         if previous.is_none() {
-            if !ascii && cols >= 80 && rows > 30 {
+            if !ascii && cols >= 80 && rows >= 24 {
                 out.push_str(BACKGROUND);
             }
             out.push_str("\x1b[2J\x1b[H");
@@ -414,21 +413,46 @@ impl Film {
             }
             return out;
         }
-        let height = ((cols * 20 / 80).min(rows.saturating_sub(10))).clamp(20, 40);
-        let width = (height * 80 / 20).min(cols);
-        let view = |i| self.viewport(i, rows as usize, ascii, width as usize, height as usize);
+        let view = |i| self.layout(i, rows as usize, ascii);
         let frame = view(index);
+        let split = self.art_rows(index, frame.len());
         let prev = previous.map(view);
-        let x = 1 + (cols - width) / 2;
-        let y = 1 + (rows as usize - frame.len()) / 2;
-        for (j, line) in frame.iter().enumerate() {
-            if prev.as_ref().is_some_and(|p| p[j] == *line) {
-                continue;
-            }
+        let reset = previous.is_some_and(|i| self.art_rows(i, frame.len()) != split);
+        if reset {
             if !ascii {
                 out.push_str(BACKGROUND);
             }
-            write!(out, "\x1b[{};{x}H\x1b[2K{}", y + j, no_erase(line)).unwrap();
+            out.push_str("\x1b[2J\x1b[H");
+        }
+        let mut last = "";
+        for (j, line) in frame.iter().enumerate() {
+            let old = prev
+                .as_ref()
+                .filter(|_| !reset)
+                .map_or("", |p| p[j].as_ref());
+            if old == line.as_ref() {
+                continue;
+            }
+            let (x, y) = if j < split {
+                (
+                    1 + (cols - 80) / 2,
+                    1 + (rows as usize - frame.len()) / 2 + j,
+                )
+            } else {
+                (1, 1 + rows as usize - frame.len() + j)
+            };
+            let mark = out.len();
+            if !ascii && j < split && dots(&mut out, &mut last, line, old, y, x) {
+                if mark == 0 && !out.is_empty() {
+                    out.insert_str(0, BACKGROUND);
+                }
+                continue;
+            }
+            if !ascii && out.is_empty() {
+                out.push_str(BACKGROUND);
+            }
+            last = "";
+            write!(out, "\x1b[{y};{x}H\x1b[2K{}", no_erase(line)).unwrap();
         }
         if !out.is_empty() {
             write!(out, "\x1b[0m\x1b[{rows};{cols}H").unwrap();
@@ -518,7 +542,7 @@ mod tests {
     }
 
     #[test]
-    fn scaled_viewports() {
+    fn native_viewports() {
         let film = Film::load().unwrap();
         for (cols, rows) in [(84, 31), (120, 40), (161, 51), (512, 256)] {
             for i in [0, 187, 208, 209, 420, 575, 779, 852] {
@@ -536,9 +560,10 @@ mod tests {
             let end = film.render(852, None, 120, 40, ascii);
             assert!(end.contains("calendar.toml") && end.contains("2027"));
         }
-        let wide = film.viewport(820, 40, false, 120, 30);
-        assert_eq!(wide.len(), 40);
-        assert!(wide.iter().any(|line| width(&unstyle(line)) > 100));
+        let wide = film.render(820, None, 120, 40, false);
+        assert!(wide.contains("\x1b[30;1H\x1b[2K"));
+        assert!(wide.contains("\x1b[38;1H\x1b[2K"));
+        assert!(wide.contains("\x1b[20;21H"));
     }
 
     #[test]

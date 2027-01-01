@@ -13,8 +13,8 @@ fn main() -> Result<()> {
     fs::create_dir(&dir)?;
     let film = film::Film::load()?;
     let cursor = Regex::new(r"\x1b\[([0-9]+);([0-9]+)H")?;
-    for h in 24..=50u32 {
-        let w = 80.max((h - 10) * 4);
+    for h in 24..=30u32 {
+        let w = 80;
         let mut out = GzEncoder::new(Vec::new(), Compression::fast());
         for i in 0..film.frames.len() {
             let mut frame = film.render(i, i.checked_sub(1), w, h, false);
@@ -22,19 +22,23 @@ fn main() -> Result<()> {
                 frame += &film::closing(h);
             }
             ensure!(film::valid_output(&frame, w, h), "unsafe terminal frame");
-            // Each run has a cursor selector and a little-endian text length.
-            // 0 = no move, 1..50 = art/log row, 51/52 = bottom right/left.
+            // High bit anchors the transcript to the bottom left. Other
+            // coordinates are relative to the centered illustration.
+            let split = film.art_rows(i, h as usize) as u32;
             let mut start = 0;
-            let mut selector = 0;
+            let mut selector = (0, 0);
             let mut record = Vec::new();
             for m in cursor.captures_iter(&frame) {
                 let pos = m.get(0).unwrap();
                 emit(&mut record, selector, &frame.as_bytes()[start..pos.start()])?;
                 let (row, col) = (m[1].parse::<u32>()?, m[2].parse::<u32>()?);
                 selector = match (row, col) {
-                    (r, c) if (r, c) == (h, w) => 51,
-                    (r, 1) if r == h && frame[pos.end()..].starts_with("\x1b[0m\x1b[?25h") => 52,
-                    (r, 1) if r <= h => r as u8,
+                    (r, c) if (r, c) == (h, w) => (51, 0),
+                    (r, 1) if r == h && frame[pos.end()..].starts_with("\x1b[0m\x1b[?25h") => {
+                        (52, 0)
+                    }
+                    (r, c) if r <= split && c <= w => (r as u8, c as u8),
+                    (r, c) if r <= h && c == 1 => (128 + r as u8, 1),
                     _ => anyhow::bail!("unexpected cursor"),
                 };
                 start = pos.end();
@@ -47,9 +51,9 @@ fn main() -> Result<()> {
     }
     Ok(())
 }
-fn emit(out: &mut Vec<u8>, selector: u8, bytes: &[u8]) -> Result<()> {
-    if selector != 0 || !bytes.is_empty() {
-        out.push(selector);
+fn emit(out: &mut Vec<u8>, selector: (u8, u8), bytes: &[u8]) -> Result<()> {
+    if selector.0 != 0 || !bytes.is_empty() {
+        out.extend([selector.0, selector.1]);
         out.extend(u16::try_from(bytes.len())?.to_le_bytes());
         out.extend(bytes);
     }

@@ -231,6 +231,38 @@ fn ending(colors: Colors) -> io::Result<()> {
     emit(&out)
 }
 
+fn draw(
+    film: &Film,
+    frame: usize,
+    previous: Option<usize>,
+    cols: u16,
+    rows: u16,
+    colors: Colors,
+    buf: &mut String,
+) {
+    let split = film.art_rows(frame, 30);
+    buf.push_str("\x1b[?2026h");
+    // A seek or a loop can move even unchanged lines to a different panel.
+    let mut previous = previous;
+    if (cols, rows) != (80, 30) && previous.is_some_and(|old| film.art_rows(old, 30) != split) {
+        buf.push_str(colors.clear());
+        previous = None;
+    }
+    for (y, line) in film.frames[frame].iter().enumerate() {
+        if previous.is_some_and(|old| film.frames[old][y] == *line) {
+            continue;
+        }
+        let (top, left) = if y < split {
+            ((rows - 30) / 2, (cols - 80) / 2)
+        } else {
+            (rows - 30, 0)
+        };
+        write!(buf, "\x1b[{};{}H\x1b[2K", top + 1 + y as u16, left + 1).unwrap();
+        colors.row(line, y, buf);
+    }
+    buf.push_str("\x1b[?2026l");
+}
+
 pub fn play(film: &Film, start: f64, repeat: bool) -> Result<()> {
     ensure!(
         io::stdin().is_terminal() && io::stdout().is_terminal(),
@@ -287,19 +319,7 @@ pub fn play(film: &Film, start: f64, repeat: bool) -> Result<()> {
             base = (Instant::now(), frame);
         }
         if fits && prev != Some(frame) {
-            buf.push_str("\x1b[?2026h");
-            for (y, line) in film.frames[frame].iter().enumerate() {
-                if prev.is_none_or(|old| film.frames[old][y] != *line) {
-                    write!(
-                        buf,
-                        "\x1b[{};{}H\x1b[2K",
-                        (rows - 30) / 2 + 1 + y as u16,
-                        (cols - 80) / 2 + 1
-                    )?;
-                    colors.row(line, y, &mut buf);
-                }
-            }
-            buf.push_str("\x1b[?2026l");
+            draw(film, frame, prev, cols, rows, colors, &mut buf);
             prev = Some(frame);
         }
         if !buf.is_empty() {
@@ -375,6 +395,32 @@ pub fn play(film: &Film, start: f64, repeat: bool) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn anchor_log_and_clear_moved_rows() {
+        let film = Film::load().unwrap();
+        let render = |i, prev, cols, rows| {
+            let mut result = String::new();
+            draw(&film, i, prev, cols, rows, Colors::Mono, &mut result);
+            result
+        };
+        let opening = render(0, None, 120, 40);
+        assert!(opening.contains("\x1b[12;1H\x1b[2K  ❯ make test"));
+        let art = render(400, None, 120, 40);
+        assert!(art.contains("\x1b[6;21H"));
+        assert!(art.contains("\x1b[31;1H"));
+        assert!(art.contains("\x1b[38;1H\x1b[2K┃ Build"));
+        let end = render(776, Some(775), 120, 40);
+        assert!(end.contains("\x1b[30;1H\x1b[2K  ● Edited calendar.toml"));
+        assert!(end.contains("\x1b[2J"));
+        assert!(render(187, Some(186), 120, 40).contains("\x1b[2J"));
+        assert!(render(0, Some(851), 120, 40).contains("\x1b[2J"));
+        assert!(!render(401, Some(400), 120, 40).contains("\x1b[2J"));
+        for (cols, rows) in [(80, 30), (81, 31), (120, 40), (200, 60)] {
+            let redraw = render(820, None, cols, rows);
+            assert!(redraw.contains(&format!("\x1b[{};{}H\x1b[2K┃ Build", rows - 2, 1)));
+        }
+    }
 
     #[test]
     fn stills_have_no_terminal_controls() {

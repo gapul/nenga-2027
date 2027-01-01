@@ -2,7 +2,7 @@
 
 約71秒、12fps。画面のコマンドやAIの作業は演出です。SSHとcurlは2027年1月8日0時（日本時間）までの予定で、Web版はその後も閲覧可能です。
 
-SSHのED25519ホスト鍵は `SHA256:ss2KO91Fu4xRqU6w4D2Y5+lQyg6GEs2yGejDESNVOrQ` です。初回接続時に照合してください。
+SSHのED25519ホスト鍵は `SHA256:ss2KO91Fu4xRqU6w4D2Y5+lQyg6GEs2yGejDESNVOrQ` です。初回接続時に照合してください。SSH接続では、接続開始から再生開始までの猶予時間が30秒に設定されています。初回のホスト鍵照合中に切断された場合は、指紋を確認したうえで再接続してください。
 
 ## 推奨環境
 
@@ -16,7 +16,7 @@ SSHのED25519ホスト鍵は `SHA256:ss2KO91Fu4xRqU6w4D2Y5+lQyg6GEs2yGejDESNVOrQ
 | 手元のRust版 | macOS・Linuxの対話端末、80×30以上。ビルド済みの `nenga` | 通信せずに再生したい。リポジトリ直下で `NO_COLOR=1 ./target/release/nenga` を実行すると端末の既定色を使用 |
 | 手元の [操作付きHTML](first-dream-2027.html) | JavaScript、Canvas 2D、`DecompressionStream('deflate')`、和文・点字フォント | オフラインで一時停止・シークしたい |
 
-**表示の目安**　`⣿⠁未丁あ` が8セルに収まれば標準版向きです。ライトテーマでもカラー版の作品領域は暗く、大きな端末では周囲に元の背景色が残ります。SSHとcurlは現在の画面を消去するので、新しいタブで開いてください。
+**表示の目安**　`⣿⠁未丁あ` が8セルに収まれば標準版向きです。SSHとcurlは現在の画面を消去するので、新しいタブで開いてください。
 
 ## 制限をかけている場合
 
@@ -45,7 +45,9 @@ ssh -t -a -x -o ClearAllForwardings=yes -o PreferredAuthentications=none sheep@2
 curl -q -fsSN -H "X-Terminal-Size: $(stty size)" --proto '=https' --max-time 180 https://newyear.gapul.net/2027
 ```
 
-SSH はリサイズに追従します。curl は起動時に `stty size` の行数と列数だけを渡します。80～512列、24～256行で使用してください。両方とも絵は縦横比を保って最大2倍に拡大し、ログは等倍です。余った領域は上下左右に均等に残ります。
+ローカル・SSH・curl では、絵を原寸の80列で中央に、会話を左下に固定します。SSH はリサイズに追従します。curl は起動時のみ `stty size` の行数と列数を送信し、指定時は80〜512列・24〜256行、省略時は80×24になります。
+
+OpenSSHで通信量を抑えたい場合は、`ssh -C sheep@2027.gapul.net` で圧縮を要求できます。通常のssh接続でもそのままご利用いただけます。
 
 curlのUser-Agentを変更している場合は `https://newyear.gapul.net/2027/curl` を指定してください。同じ /2027 をブラウザで開くとWeb版が再生されます。
 
