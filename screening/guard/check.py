@@ -21,7 +21,7 @@ def api(host, path, data=None):
 
 def check(case):
     amount, expected, currency, budget = case
-    report = dict(costAmount=amount, currencyCode=currency, budgetAmount=250)
+    report = dict(costAmount=amount, currencyCode=currency, budgetAmount=500)
     msg = dict(attributes=dict(budgetId=budget), data=base64.b64encode(json.dumps(report).encode()).decode())
     event = dict(simulation=True, data=dict(message=msg))
     execution = api('workflowexecutions', PATH + '/executions', dict(argument=json.dumps(event)))
@@ -43,8 +43,8 @@ if __name__ == '__main__':
     if workflow.get('userEnvVars', {}).get('ENFORCE') != 'no':
         raise SystemExit('Refusing to send simulated amounts to a live guard')
     cases = [(n, result, 'JPY', BUDGET) for n, result in [
-        (99.99, 'below'), (100, 'warning'), (199.99, 'warning'), (200, 'would-stop'),
-        (249.99, 'would-stop'), (250, 'would-unlink'), (305, 'would-unlink')]]
-    cases += [(300, 'ignored', 'USD', BUDGET), (300, 'ignored', 'JPY', 'wrong')]
+        (199.99, 'below'), (200, 'warning'), (399.99, 'warning'), (400, 'would-stop'),
+        (499.99, 'would-stop'), (500, 'would-unlink'), (605, 'would-unlink')]]
+    cases += [(600, 'ignored', 'USD', BUDGET), (600, 'ignored', 'JPY', 'wrong')]
     with concurrent.futures.ThreadPoolExecutor(3) as pool:
         list(pool.map(check, cases))

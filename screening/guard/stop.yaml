@@ -12,13 +12,13 @@ main:
           - cost: ${map.get(report, "costAmount")}
     - decide:
         switch:
-          - condition: ${map.get(report, "currencyCode") != "JPY" or map.get(report, "budgetAmount") != 250 or not(get_type(cost) in ["integer", "double"])}
+          - condition: ${map.get(report, "currencyCode") != "JPY" or map.get(report, "budgetAmount") != 500 or not(get_type(cost) in ["integer", "double"])}
             return: ignored
-          - condition: ${cost >= 250}
+          - condition: ${cost >= 500}
             next: unlink
-          - condition: ${cost >= 200}
+          - condition: ${cost >= 400}
             next: stop
-          - condition: ${cost >= 100}
+          - condition: ${cost >= 200}
             return: warning
         next: below
     - below:
