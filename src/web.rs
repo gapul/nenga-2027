@@ -28,9 +28,44 @@ pub fn tls(cert: &Path, key: &Path) -> Result<TlsAcceptor> {
 enum Route {
     Error(&'static str),
     Redirect,
+    Preview(bool),
     TerminalRedirect(bool),
     Page(bool),
     Stream(bool, u32, u32),
+}
+const PREVIEW: &str = concat!(
+    "<!doctype html><html lang='ja'><head><meta charset='utf-8'>",
+    include_str!("social.html"),
+    "</head><body><a href='https://newyear.gapul.net/2027'>New Year 2027 — gapul</a></body></html>"
+);
+
+fn preview_agent(headers: &[httparse::Header<'_>]) -> bool {
+    headers.iter().any(|h| {
+        h.name.eq_ignore_ascii_case("user-agent")
+            && std::str::from_utf8(h.value).is_ok_and(|ua| {
+                let ua = ua.to_ascii_lowercase();
+                [
+                    "twitterbot",
+                    "facebookexternalhit",
+                    "discordbot",
+                    "slackbot",
+                    "linkedinbot",
+                    "telegrambot",
+                    "line-poker",
+                    "whatsapp",
+                    "bskybot",
+                    "mastodon",
+                ]
+                .iter()
+                .any(|bot| ua.contains(bot))
+            })
+    })
+}
+fn preview_headers() -> String {
+    format!(
+        "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nVary: User-Agent\r\nContent-Security-Policy: default-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'\r\nX-Content-Type-Options: nosniff\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n",
+        PREVIEW.len()
+    )
 }
 fn route(data: &[u8], curl_only: bool) -> Option<Route> {
     let mut headers = [httparse::EMPTY_HEADER; 64];
@@ -103,6 +138,7 @@ fn route(data: &[u8], curl_only: bool) -> Option<Route> {
     }
     let (cols, rows) = size.unwrap_or((80, 24));
     Some(match req.path {
+        Some("/") if shared_host && preview_agent(req.headers) => Route::Preview(head),
         Some("/") if shared_host && curl && curl_only => Route::TerminalRedirect(head),
         Some("/curl") if curl_only => Route::TerminalRedirect(head),
         Some("/") if shared_host && curl => Route::Stream(head, cols, rows),
@@ -126,7 +162,7 @@ pub async fn hint(mut conn: Wire, stats: &Stats) -> Result<()> {
             ensure!(got>0,"eof");
             n+=got;
             if let Some((status,body,head))=hint_response(&buf[..n]) {
-                let header=format!("HTTP/1.1 {status}\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: {}\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n",body.len());
+                let header=if body == PREVIEW { preview_headers() } else { format!("HTTP/1.1 {status}\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: {}\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nConnection: close\r\n\r\n",body.len()) };
                 conn.write_all(header.as_bytes()).await?;
                 if !head {
                     conn.write_all(body.as_bytes()).await?;
@@ -169,7 +205,12 @@ fn hint_response(buf: &[u8]) -> Option<(&'static str, &'static str, bool)> {
     if req.path != Some("/") || !matches!(req.method, Some("GET" | "HEAD")) {
         return Some(("404 Not Found", "", true));
     }
-    Some(("200 OK", MOVED, req.method == Some("HEAD")))
+    let body = if preview_agent(req.headers) {
+        PREVIEW
+    } else {
+        MOVED
+    };
+    Some(("200 OK", body, req.method == Some("HEAD")))
 }
 fn headers(route: &Route) -> String {
     let moved = format!(
@@ -177,6 +218,7 @@ fn headers(route: &Route) -> String {
         MOVED.len()
     );
     let (status, extra) = match *route {
+        Route::Preview(_) => return preview_headers(),
         Route::TerminalRedirect(_) => ("307 Temporary Redirect", moved.as_str()),
         Route::Redirect => (
             "302 Found",
@@ -220,9 +262,14 @@ pub async fn serve(
     .await??;
     conn.write_all(headers(&request).as_bytes()).await?;
     let head = match request {
-        Route::TerminalRedirect(head) => {
+        Route::Preview(head) | Route::TerminalRedirect(head) => {
             if !head {
-                conn.write_all(MOVED.as_bytes()).await?;
+                let body = if matches!(request, Route::Preview(_)) {
+                    PREVIEW
+                } else {
+                    MOVED
+                };
+                conn.write_all(body.as_bytes()).await?;
             }
             conn.shutdown().await?;
             return Ok(());
@@ -311,6 +358,23 @@ mod tests {
             assert_eq!(route(req.as_bytes(), false), Some(expected));
         }
     }
+    #[test]
+    fn social_card() {
+        for method in ["GET", "HEAD"] {
+            let request = format!(
+                "{method} / HTTP/1.1\r\nHost: 2027.gapul.net\r\nUser-Agent: Twitterbot/1.0\r\n\r\n"
+            );
+            let head = method == "HEAD";
+            assert_eq!(
+                hint_response(request.as_bytes()),
+                Some(("200 OK", PREVIEW, head))
+            );
+            assert_eq!(route(request.as_bytes(), true), Some(Route::Preview(head)));
+        }
+        assert!(PREVIEW.contains("https://newyear.gapul.net/2027/sunrise.png"));
+        assert!(!PREVIEW.contains("description"));
+    }
+
     #[test]
     fn shared_host() {
         for (ua, expected) in [
