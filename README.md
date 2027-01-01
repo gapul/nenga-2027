@@ -1,45 +1,55 @@
-# First Dream 2027
+# New Year 2027
 
-[推奨環境・セキュリティ設定・検証結果](VIEWING.md)
+A 71-second New Year card by gapul in Unicode Braille dots (80×30 cells, 12 fps). A developer steps away on New Year’s Eve, and the coding agent left on watch takes the year change a little too literally. Every command on screen is artwork and never runs.
 
-大晦日のターミナルで、留守を任されたAIが「年越し」まで仕事だと思い込む年賀状です。80×30セル、12fps、71秒。
+Watch in a browser at [https://newyear.gapul.net/2027](https://newyear.gapul.net/2027), or stream a one-shot terminal showing.
 
-## 再生
+```sh
+ssh sheep@2027.gapul.net
+```
 
-[Web版](https://newyear.gapul.net/2027) は公開期限なしでご利用いただけます。SSH と curl は2027年1月8日0時（日本時間）までの予定です。SSH は `ssh sheep@2027.gapul.net` から接続でき、詳細は [ホスト鍵の照合とcurlの手順](VIEWING.md) をご参照ください。
+```sh
+curl -fsSN -H "X-Terminal-Size: $(stty size)" https://newyear.gapul.net/2027/curl
+```
 
-正本は [Forgejo](https://git.gapul.net/gapul/nenga-2027) で、[GitHub](https://github.com/gapul/nenga-2027) は自動ミラーです。
+SSH and curl are scheduled through Jan 7, 2027 JST (ending Jan 8, 00:00 JST), while the browser edition stays online. Verify the SSH ED25519 host key against `SHA256:ss2KO91Fu4xRqU6w4D2Y5+lQyg6GEs2yGejDESNVOrQ`.
+
+## One-shot streams
+
+SSH and curl clear the screen, play straight through without controls, and need at least 80×24 cells. Both center the 80-column art with dialogue at the bottom left. SSH tracks resizes, while curl reads `X-Terminal-Size` once at launch (80×24 default).
+
+Connect as `ascii` for English and ASCII if Braille, Japanese, or colors are hard to read, or `plain` for an ANSI-free still frame when cursor movement or line clearing is unavailable.
+
+## Local playback
+
+Build the Rust player or open the offline HTML file for interactive controls without network access.
 
 ```sh
 cargo build --release --locked
-./target/release/nenga            # ターミナル版（80×30以上、ビルド後は単体で動作）
-./target/release/nenga --loop     # 繰り返し
-./target/release/nenga --start 45 # 45秒から
-open first-dream-2027.html        # ブラウザ版
+./target/release/nenga
+./target/release/nenga --loop
+./target/release/nenga --start 45
+open first-dream-2027.html
 ```
 
-| 操作 | ターミナル | ブラウザ |
+After building, `./target/release/nenga` runs standalone and needs 80×30 cells or larger. Open `first-dream-2027.html#t=45` for a still frame.
+
+| Action | Terminal | Browser |
 |---|---|---|
-| 一時停止・再開 | Space | 画面クリック / Space |
-| 2秒移動 | ← → | ← → / シークバー |
-| 章移動 | [ ] | 章名 / [ ] |
-| 終了 | q / Ctrl-C | |
+| Pause / resume | `Space` | Click / `Space` |
+| Seek 2s | `←` `→` | `←` `→` / seek bar |
+| Chapter | `[` `]` | Chapter name / `[` `]` |
+| Quit | `q` / `Ctrl-C` | |
 
-`nenga` は1ファイルだけで動きます。画面内のコマンドはすべて絵で、実行はしません。`first-dream-2027.html#t=45` で静止画として開けます。
+TrueColor and 256-color modes keep a dark canvas on light themes. Run `NO_COLOR=1 ./target/release/nenga` for default terminal colors, using dot density for monochrome contrast. `TERM=dumb` and `TERM=unknown` print a still frame.
 
-## 端末の表示
+## Build and assets
 
-ローカル版は80×30以上で再生します。TrueColor・256色では明るいテーマでも作品の背景を暗く保ちます。色が読みづらい場合は `NO_COLOR=1 ./target/release/nenga` で端末の既定色を使えます。モノクロでは点の密度で国旗の赤を表します。`TERM=dumb` と `TERM=unknown` は静止画です。
+`assets/script.json` stores dialogue, actions, and timing. `assets/score.json` holds display metadata. `assets/pictures.gz` holds pre-baked motion at 160×80 dots across 852 frames, one byte per dot (low 7 bits palette index, top bit kanji strokes).
 
-ローカル・SSH・curl では、絵を80列の原寸で中央に配置し、会話欄を左下に配置します。SSH と curl は80×24以上が必要です。SSH はリサイズに追従します。curl は起動時のヘッダー `X-Terminal-Size` で行数と列数を指定でき、省略時は80×24になります。点字や日本語が表示できない端末ではユーザー名 `ascii`、カーソル移動・行消去が使えない場合は `plain` を選べます。
+Rust (`src/score.rs`, `src/composite.rs`, `src/export.rs`) composites text, color, and dots, embeds assets at build time, and exports each target. Rust handles local playback, SSH, and alerts. JavaScript handles web playback and Workers curl streaming. Python runs integration tests and dev-only rehearsals.
 
-## 編集と検証
-
-`assets/script.json` に端末の台詞・操作とタイミング、`assets/score.json` に表示情報を収録しています。
-`assets/pictures.gz` は160×80点×852フレームのドット素材です。各点1バイトで下位7ビットはパレット番号、最上位ビットは漢字の線を示します。
-動きは素材に焼き込み済みです。
-Rustの `src/score.rs` と `src/composite.rs` で文字・色・ドットを合成し、`src/export.rs` で各版を書き出します。
-素材はビルド時に読み込むので、変更後はルートで以下を実行します。
+After editing assets, rebuild and verify from the repository root.
 
 ```sh
 cargo run --locked -- export
@@ -48,7 +58,10 @@ cargo build --release --locked
 sh screening/verify-local.sh --playback
 ```
 
-ローカル再生、SSH配信、書き出し、障害通知にはRustを使用し、Webでの再生とWorkersからのcurl配信にはJavaScriptを使用しています。
-結合試験と劇中コマンドのリハーサルにはPythonが必要です。リハーサルは開発用で、再生中には動きません。
-公開判定は別途 `sh screening/verify-local.sh --release` で行います。
-[配信設定と検証手順](screening/README.md)
+Run `sh screening/verify-local.sh --release` for release checks.
+
+## Docs and repositories
+
+Japanese docs cover environments, security settings, and test results in [`VIEWING.md`](VIEWING.md), and streaming setup and verification in [`screening/README.md`](screening/README.md).
+
+Canonical repository on [Forgejo](https://git.gapul.net/gapul/nenga-2027), automatically mirrored on [GitHub](https://github.com/gapul/nenga-2027).
