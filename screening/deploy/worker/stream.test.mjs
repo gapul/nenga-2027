@@ -55,7 +55,8 @@ test('delta playback preserves native artwork and left-aligned logs', { skip: !p
     const split = frame[19].includes('Edited calendar.toml') ? 19 :
       frame.slice(0, 20).some(s => /[⠀-⣿]/u.test(s)) ? 20 : 0;
     for (const [y, line] of frame.entries()) {
-      const expected = line.replace(/\x1b\[[\d;]*[mK]/g, '').trimEnd();
+      const expected = line.replace(/\x1b\[[\d;]*[mK]/g, '').trimEnd()
+        .replace(/(\d{2}:\d{2}:\d{2} JST)$/, ' '.repeat(40) + '$1');
       const actual = screen[y + (y < split ? 5 : 10)].join('').trimEnd();
       assert.equal(actual, expected && y < split ? ' '.repeat(20) + expected : expected,
         'frame ' + index + ', row ' + y);

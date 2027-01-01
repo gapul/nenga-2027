@@ -21,8 +21,8 @@ export function playback(bytes, { rows, cols, h, w }, now = Date.now, wait = ms 
     const y = row & 127;
     if (y < 1 || y > h || col < 1 || col > w) throw Error('invalid coordinate');
     if (row & 128) {
-      if (col !== 1) throw Error('invalid transcript');
-      result = move(rows - h + y, 1);
+      if (col !== 1 && col !== 67) throw Error('invalid transcript');
+      result = move(rows - h + y, col === 1 ? 1 : cols - 13);
     } else {
       result = move(y + Math.floor((rows - h) / 2), col + Math.floor((cols - w) / 2));
     }

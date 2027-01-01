@@ -20,6 +20,8 @@ SSH and curl clear the screen, play straight through without controls, and need 
 
 Connect as `ascii` for English and ASCII if Braille, Japanese, or colors are hard to read, or `plain` for an ANSI-free still frame when cursor movement or line clearing is unavailable.
 
+If evenly spaced horizontal bands appear in the Braille art on Ghostty for Linux with an 8×18px character cell, try `ghostty --gtk-single-instance=false --adjust-cell-height=-2 -e ssh -C sheep@2027.gapul.net` to shrink the cell height by 2px to 8×16px in a new window only so the dots align evenly. No config file edits are required, though this exact value applies only to that cell size since cell dimensions vary by terminal and font.
+
 ## Local playback
 
 Build the Rust player or open the offline HTML file for interactive controls without network access.

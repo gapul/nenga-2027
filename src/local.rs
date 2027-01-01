@@ -258,7 +258,19 @@ fn draw(
             (rows - 30, 0)
         };
         write!(buf, "\x1b[{};{}H\x1b[2K", top + 1 + y as u16, left + 1).unwrap();
-        colors.row(line, y, buf);
+        if let Some((label, clock)) = crate::film::status_clock(line) {
+            colors.row(label, y, buf);
+            write!(
+                buf,
+                "\x1b[{};{}H",
+                top + 1 + y as u16,
+                u32::from(cols) - crate::film::CLOCK_INSET + 1
+            )
+            .unwrap();
+            colors.row(clock, y, buf);
+        } else {
+            colors.row(line, y, buf);
+        }
     }
     buf.push_str("\x1b[?2026l");
 }
@@ -410,6 +422,7 @@ mod tests {
         assert!(art.contains("\x1b[6;21H"));
         assert!(art.contains("\x1b[31;1H"));
         assert!(art.contains("\x1b[38;1H\x1b[2K┃ Build"));
+        assert!(art.contains("\x1b[38;107H23:"));
         let end = render(776, Some(775), 120, 40);
         assert!(end.contains("\x1b[30;1H\x1b[2K  ● Edited calendar.toml"));
         assert!(end.contains("\x1b[2J"));

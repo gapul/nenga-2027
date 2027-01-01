@@ -176,6 +176,27 @@ fn no_erase(s: &str) -> &str {
     s.strip_suffix(ERASE).unwrap_or(s)
 }
 
+// Keep the two-column margin of the original 80-column status line.
+pub const CLOCK_INSET: u32 = 14;
+pub fn status_clock(row: &str) -> Option<(&str, &str)> {
+    let line = no_erase(row);
+    if !line.ends_with(" JST") {
+        return None;
+    }
+    let start = line.len().checked_sub(12)?;
+    let text = line.get(start..)?;
+    if !text.is_ascii() || text.as_bytes()[2] != b':' || text.as_bytes()[5] != b':' {
+        return None;
+    }
+    let pos = line[..start].rfind('\x1b').unwrap_or(start);
+    let pos = if line[pos..start].ends_with('m') {
+        pos
+    } else {
+        start
+    };
+    Some((line[..pos].trim_end(), &line[pos..]))
+}
+
 fn width(text: &str) -> usize {
     text.chars()
         .map(|c| if c >= '\u{2e80}' { 2 } else { 1 })
@@ -452,7 +473,16 @@ impl Film {
                 out.push_str(BACKGROUND);
             }
             last = "";
-            write!(out, "\x1b[{y};{x}H\x1b[2K{}", no_erase(line)).unwrap();
+            if let Some((left, clock)) = status_clock(line) {
+                write!(
+                    out,
+                    "\x1b[{y};{x}H\x1b[2K{left}\x1b[{y};{}H{clock}",
+                    cols - CLOCK_INSET + 1
+                )
+                .unwrap();
+            } else {
+                write!(out, "\x1b[{y};{x}H\x1b[2K{}", no_erase(line)).unwrap();
+            }
         }
         if !out.is_empty() {
             write!(out, "\x1b[0m\x1b[{rows};{cols}H").unwrap();
@@ -559,6 +589,16 @@ mod tests {
             }
             let end = film.render(852, None, 120, 40, ascii);
             assert!(end.contains("calendar.toml") && end.contains("2027"));
+        }
+        for (cols, rows) in [(80, 24), (95, 34), (120, 40), (512, 256)] {
+            for ascii in [true, false] {
+                for i in [0, 110, 685, 735, 852] {
+                    let rendered = film.render(i, None, cols, rows, ascii);
+                    let pos = rendered.find(" JST").unwrap();
+                    let cursor = rendered[..pos].rsplit_once('H').unwrap().0;
+                    assert!(cursor.ends_with(&format!(";{}", cols - 13)));
+                }
+            }
         }
         let wide = film.render(820, None, 120, 40, false);
         assert!(wide.contains("\x1b[30;1H\x1b[2K"));

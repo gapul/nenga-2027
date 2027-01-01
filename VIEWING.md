@@ -51,6 +51,8 @@ OpenSSHで通信量を抑えたい場合は、`ssh -C sheep@2027.gapul.net` で�
 
 curlのUser-Agentを変更している場合は `https://newyear.gapul.net/2027/curl` を指定してください。同じ /2027 をブラウザで開くとWeb版が再生されます。
 
+LinuxのGhosttyで点字の絵に等間隔の横縞が見える場合、文字セルが8×18pxの環境なら `ghostty --gtk-single-instance=false --adjust-cell-height=-2 -e ssh -C sheep@2027.gapul.net` を実行すると、新規ウィンドウだけセル高さを2px減らして8×16pxにし、点を均等に並べられます。設定ファイルを変更する必要はありませんが、文字セルの寸法は端末やフォントによって異なるため、この調整がそのまま有効なのは同じセルサイズの環境に限られます。
+
 ## 通信とアクセス記録
 
 - **Web版**　最初のHTMLに再生データと点字フォントが含まれ、作品のコードは再生中に追加の通信や視聴報告を行いません。アクセス時にはCloudflareに接続元IPやHTTPヘッダーが届きます。

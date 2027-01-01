@@ -38,6 +38,9 @@ fn main() -> Result<()> {
                         (52, 0)
                     }
                     (r, c) if r <= split && c <= w => (r as u8, c as u8),
+                    (r, c) if r > split && r <= h && c == w - film::CLOCK_INSET + 1 => {
+                        (128 + r as u8, c as u8)
+                    }
                     (r, c) if r <= h && c == 1 => (128 + r as u8, 1),
                     _ => anyhow::bail!("unexpected cursor"),
                 };
