@@ -2,6 +2,8 @@
 
 A 71-second New Year card by gapul in Unicode Braille dots (80×30 cells, 12 fps). A developer steps away on New Year’s Eve, and the coding agent left on watch takes the year change a little too literally. Every command on screen is artwork and never runs.
 
+[Usage Notes, Disclaimer, and Privacy Policy](https://newyear.gapul.net/2027/info)
+
 Watch in a browser at [https://newyear.gapul.net/2027](https://newyear.gapul.net/2027), or stream a one-shot terminal showing.
 
 ```sh

@@ -173,6 +173,7 @@ fn worker(frames: &[Vec<String>]) -> Result<(String, String)> {
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>2027</title><link rel="icon" href="data:,"><style>{style}</style>
 <body><pre aria-label="2027年の年賀状" data-changes="{data}"></pre>
+<a href="/2027/info">利用上の注意・免責事項・プライバシーポリシー</a>
 <noscript>再生にはJavaScriptが必要です。</noscript><script>{script}</script></body></html>"#
     );
     let headers = format!(

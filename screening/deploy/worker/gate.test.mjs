@@ -26,3 +26,30 @@ test('keep Web available after the terminal cutoff', async t => {
   }
   assert.equal(calls, 4);
 });
+
+test('notice is readable without scripts even after the terminal cutoff', async t => {
+  t.mock.method(Date, 'now', () => Date.parse('2027-02-01T00:00:00Z'));
+  const read = (method, host = 'newyear.gapul.net') =>
+    gate.fetch(new Request('https://' + host + '/2027/info', {
+      method, headers: { 'User-Agent': 'curl/8' }
+    }), {});
+  const r = await read('GET');
+  assert.equal(r.status, 200);
+  assert.match(r.headers.get('Content-Security-Policy'), /default-src 'none'/);
+  const body = await r.text();
+  assert.match(body, /プライバシー/);
+  assert.match(body, /免責/);
+  assert.doesNotMatch(body, /<script/i);
+  assert.equal(await (await read('HEAD')).text(), '');
+  assert.equal((await read('POST')).status, 405);
+  assert.equal((await read('GET', 'example.org')).status, 404);
+});
+
+test('published notice matches the repository copy', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const md = await readFile(new URL('../../../NOTICE.md', import.meta.url), 'utf8');
+  const r = await gate.fetch(new Request('https://newyear.gapul.net/2027/info'), {});
+  const page = (await r.text()).split('<main>')[1].split('<a href="/2027">')[0];
+  assert.equal(page.replace(/<[^>]+>/g, '').trim(),
+    md.replace(/^#+ /gm, '').replaceAll('`', '').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replaceAll('\n\n', '\n').trim());
+});
