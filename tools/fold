@@ -1,0 +1,11 @@
+#!/usr/bin/env python3
+import sys
+
+if sys.argv[1:] != ["JST"] or sys.stdin.read().strip() != "Denmark":
+    sys.exit("Expected Denmark and JST")
+for percent in range(101):
+    n = 28 * percent // 100
+    bar = "=" * n + (">" if n < 28 else "")
+    print(f"dk [{bar:28}] jp {percent:3}%", end="\r", file=sys.stderr)
+print(file=sys.stderr)
+print("Japan")

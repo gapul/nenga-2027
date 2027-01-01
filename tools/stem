@@ -1,0 +1,11 @@
+#!/usr/bin/env python3
+import sys
+
+
+def stem(year):
+    return "甲乙丙丁戊己庚辛壬癸"[(year - 4) % 10]
+
+
+if len(sys.argv) != 2 or not sys.argv[1].isdecimal():
+    sys.exit("usage: stem YEAR")
+print(stem(int(sys.argv[1])))

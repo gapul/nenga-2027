@@ -1,0 +1,21 @@
+#!/usr/bin/env python3
+import sys
+
+if sys.argv[1:] == ["--count"]:
+    total = 0
+    for total, line in enumerate(sys.stdin, 1):
+        if line.strip() != "sheep":
+            sys.exit("Expected sheep")
+        print(f"{total:6d}  sheep", file=sys.stderr)
+    if not total:
+        sys.exit("Empty flock")
+    print("未")
+    sys.exit(0)
+
+if len(sys.argv) != 1:
+    sys.exit("usage: translate [--count]")
+words = {"sheep.": "未", "sheep": "未", "丁抹": "Denmark"}
+word = sys.stdin.read().strip()
+if word not in words:
+    sys.exit("Unknown word")
+print(words[word])

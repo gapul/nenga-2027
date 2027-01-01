@@ -1,0 +1,33 @@
+[Unit]
+Description=Send screening failure alert for %i
+After=screening-alarm@%i.service
+
+[Service]
+Type=oneshot
+DynamicUser=yes
+LoadCredential=webhook:/etc/screening-notify/webhook
+ExecStartPre=/usr/local/libexec/verify-screening screening-notify
+ExecStart=/usr/local/libexec/screening-notify %i
+TimeoutStartSec=22s
+TimeoutStopSec=2s
+Restart=no
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+RestrictNamespaces=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+LimitCORE=0
+MemoryMax=64M
+TasksMax=32
+StandardOutput=null
+StandardError=null

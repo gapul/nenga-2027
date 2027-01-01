@@ -1,0 +1,26 @@
+[package]
+name = "nenga"
+default-run = "nenga"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+anyhow = "1"
+base64 = "0.22"
+chrono = { version = "0.4", default-features = false, features = ["std","now"] }
+crossterm = "0.29"
+flate2 = "1"
+httparse = "1"
+libc = "0.2"
+regex = "1"
+ring = "0.17"
+russh = { version = "0.67.1", default-features = false, features = ["ring","kex-mlkem"] }
+rustls-pemfile = "2"
+serde_json = "1"
+tokio = {version="1", features=["io-util","macros","net","rt","signal","sync","time"]}
+tokio-rustls = {version="0.26", default-features=false, features=["ring"]}
+unicode-width = "0.2"
+
+[target.'cfg(unix)'.dependencies]
+signal-hook = "0.3"

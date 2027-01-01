@@ -1,0 +1,9 @@
+[Unit]
+ConditionPathExists=!/var/lib/screening-locks/screening
+Description=First Dream public SSH listener
+StopWhenUnneeded=yes
+
+[Socket]
+ListenStream=22
+Accept=no
+Backlog=32

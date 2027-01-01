@@ -1,0 +1,27 @@
+[Unit]
+Description=Lock out failed screening service %i and notify local operators
+Conflicts=%i.socket
+After=%i.socket
+
+[Service]
+Type=oneshot
+StateDirectory=screening-locks
+StateDirectoryMode=0700
+UMask=0077
+ExecStart=/usr/bin/mkdir -p -m 0700 /var/lib/screening-locks/%i
+ExecStart=/usr/bin/sync -f /var/lib/screening-locks
+ExecStart=/usr/bin/echo "ALERT: %i stopped unexpectedly. Public access locked. Inspect the system journal before manual recovery."
+ExecStart=-/usr/bin/wall "ALERT: %i failed and is locked. Check the system journal."
+SyslogLevel=alert
+SyslogIdentifier=screening-alarm
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateNetwork=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictNamespaces=yes
+RestrictAddressFamilies=AF_UNIX
+CapabilityBoundingSet=CAP_DAC_OVERRIDE CAP_FOWNER

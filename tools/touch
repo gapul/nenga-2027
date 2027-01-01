@@ -1,0 +1,6 @@
+#!/usr/bin/env python3
+import sys
+
+if len(sys.argv) != 1 or sys.stdin.read().strip() != "丁末":
+    sys.exit("Expected 丁末")
+print("丁抹")

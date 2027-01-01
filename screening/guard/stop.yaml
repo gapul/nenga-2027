@@ -1,0 +1,60 @@
+# Only the dedicated project and VM may be affected. No targets come from messages.
+main:
+  params: [event]
+  steps:
+    - validate:
+        switch:
+          - condition: ${sys.get_env("GOOGLE_CLOUD_PROJECT_ID") != "example-nenga-2027" or map.get(event, ["data", "message", "attributes", "budgetId"]) != "00000000-0000-0000-0000-000000000000"}
+            return: ignored
+    - decode:
+        assign:
+          - report: ${json.decode(base64.decode(event.data.message.data))}
+          - cost: ${map.get(report, "costAmount")}
+    - decide:
+        switch:
+          - condition: ${map.get(report, "currencyCode") != "JPY" or map.get(report, "budgetAmount") != 250 or not(get_type(cost) in ["integer", "double"])}
+            return: ignored
+          - condition: ${cost >= 250}
+            next: unlink
+          - condition: ${cost >= 200}
+            next: stop
+          - condition: ${cost >= 100}
+            return: warning
+        next: below
+    - below:
+        return: below
+    - stop:
+        switch:
+          - condition: ${sys.get_env("ENFORCE") != "yes" or map.get(event, "simulation") == true}
+            return: would-stop
+    - stopVM:
+        try:
+          call: http.post
+          args:
+            url: https://compute.googleapis.com/compute/v1/projects/example-nenga-2027/zones/us-central1-a/instances/first-dream-2027/stop
+            auth:
+              type: OAuth2
+        retry: ${http.default_retry}
+    - stopped:
+        return: stop-requested
+    - unlink:
+        switch:
+          - condition: ${sys.get_env("ENFORCE") != "yes" or map.get(event, "simulation") == true}
+            return: would-unlink
+    - disableBilling:
+        try:
+          call: http.put
+          args:
+            url: https://cloudbilling.googleapis.com/v1/projects/example-nenga-2027/billingInfo
+            auth:
+              type: OAuth2
+            body:
+              billingAccountName: ""
+          result: response
+        retry: ${http.default_retry}
+    - confirm:
+        switch:
+          - condition: ${default(map.get(response.body, "billingEnabled"), false) == true}
+            raise: billing-still-enabled
+    - disabled:
+        return: billing-disabled

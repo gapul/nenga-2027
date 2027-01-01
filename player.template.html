@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:">
+<link rel="icon" href="data:,">
+<title>2027</title>
+<style>
+:root { --cream: #f1e8d2; --dim: #867f70; --faint: #544f46; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #000; color: var(--dim); }
+body { display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
+  font: 12px/1.4 ui-monospace, "JetBrains Mono", Menlo, monospace; }
+main { min-height: 0; overflow: hidden; display: grid; place-items: center; padding: 16px 12px 8px; }
+canvas { display: block; max-width: 100%; max-height: 100%; cursor: pointer; }
+canvas:focus-visible, button:focus-visible, input:focus-visible { outline: 1px solid var(--dim); outline-offset: 3px; }
+footer { width: min(100% - 24px, 960px); margin: 0 auto; padding: 0 0 14px; }
+.row { display: flex; align-items: center; gap: 12px; }
+#scrub { flex: 1; min-width: 0; height: 24px; margin: 0; background: none; appearance: none; -webkit-appearance: none; cursor: pointer; }
+#scrub::-webkit-slider-runnable-track { height: 1px; background: var(--faint); }
+#scrub::-moz-range-track { height: 1px; background: var(--faint); }
+#scrub::-webkit-slider-thumb { -webkit-appearance: none; width: 9px; height: 9px; margin-top: -4px; border-radius: 50%; background: var(--cream); }
+#scrub::-moz-range-thumb { width: 9px; height: 9px; border: 0; border-radius: 50%; background: var(--cream); }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 5px 0; cursor: pointer; }
+button:hover, button[aria-current] { color: var(--cream); }
+#toggle { width: 24px; height: 24px; padding: 5px; }
+#toggle svg { display: block; width: 14px; height: 14px; fill: currentColor; }
+#time { min-width: 11ch; text-align: right; font-variant-numeric: tabular-nums; }
+nav { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; }
+@media (max-width: 640px) { nav { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } nav button { white-space: nowrap; padding: 8px 0; } }
+</style>
+</head>
+<body>
+<main><canvas id="screen" tabindex="0" role="img" aria-label="2027年の年賀状 — 大晦日のターミナル"></canvas></main>
+<footer>
+  <div class="row">
+    <button id="toggle" aria-label="一時停止"><svg viewBox="0 0 14 14" aria-hidden="true"><path d=""/></svg></button>
+    <input id="scrub" type="range" min="0" step="1" value="0" aria-label="再生位置">
+    <span id="time"></span>
+  </div>
+  <nav aria-label="章"></nav>
+</footer>
+<script id="data" type="application/octet-stream">/*DATA*/</script>
+<script>
+"use strict";
+const META = /*META*/null;
+const { cols, rows, fps, frames, palette, chapters } = META;
+const SIZE = cols * rows, CW = 10, CH = 20;
+const PLAY = "M3 1.5v11l9-5.5z", PAUSE = "M3 2h3v10H3zM8 2h3v10H8z";
+const FONT = 'ui-monospace, "JetBrains Mono", Menlo, "DejaVu Sans Mono", monospace';
+const KANA = '"Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans CJK JP", "Noto Sans JP", "Yu Gothic", sans-serif';
+const $ = id => document.getElementById(id);
+const canvas = $("screen"), g = canvas.getContext("2d", { alpha: false });
+let film, frame = 0, shown = -1, playing = true, origin = 0;
+
+async function decode() {
+  const raw = Uint8Array.from(atob($("data").textContent), c => c.charCodeAt(0));
+  const stream = new Blob([raw]).stream().pipeThrough(new DecompressionStream("deflate"));
+  const out = new Uint8Array(await new Response(stream).arrayBuffer()), step = SIZE * 3;
+  for (let i = step; i < out.length; i++) out[i] ^= out[i - step];
+  return out;
+}
+
+function resize() {
+  const box = canvas.parentElement, pad = getComputedStyle(box);
+  const w = box.clientWidth - parseFloat(pad.paddingLeft) - parseFloat(pad.paddingRight);
+  const h = box.clientHeight - parseFloat(pad.paddingTop) - parseFloat(pad.paddingBottom);
+  const css = Math.max(.2, Math.min(w / (cols * CW), h / (rows * CH), 1.6));
+  // Backing store is a whole number of pixels per dot, so the grid stays even.
+  const k = Math.max(1, Math.ceil(css * (window.devicePixelRatio || 1) * 2) / 2);
+  canvas.width = cols * CW * k;
+  canvas.height = rows * CH * k;
+  canvas.style.width = cols * CW * css + "px";
+  canvas.style.height = rows * CH * css + "px";
+  g.setTransform(k, 0, 0, k, 0, 0);
+  shown = -1;
+  draw();
+}
+
+// Braille bit -> dot column and row
+const DOTS = [[0, 0], [0, 1], [0, 2], [1, 0], [1, 1], [1, 2], [0, 3], [1, 3]];
+
+function draw() {
+  if (!film || shown === frame) return;
+  shown = frame;
+  g.fillStyle = "#000";
+  g.fillRect(0, 0, cols * CW, rows * CH);
+  const base = frame * SIZE * 3, ink = palette.map(() => new Path2D());
+  g.textBaseline = "middle";
+  g.textAlign = "center";
+  for (let i = 0; i < SIZE; i++) {
+    const code = film[base + i] | film[base + SIZE + i] << 8, style = film[base + 2 * SIZE + i];
+    const x = i % cols * CW, y = (i / cols | 0) * CH, colour = style & 15;
+    if (style & 64) {
+      g.fillStyle = palette[colour];
+      g.fillRect(x, y + 1, CW, CH - 2);
+      continue;
+    }
+    if (code === 32 || code === 0) continue;
+    if (code > 0x2800 && code < 0x2900) {
+      for (let b = 0; b < 8; b++) if (code >> b & 1) {
+        const px = x + 2.5 + DOTS[b][0] * 5, py = y + 2.5 + DOTS[b][1] * 5;
+        ink[colour].moveTo(px + 1.8, py);
+        ink[colour].arc(px, py, 1.8, 0, 7);
+      }
+      continue;
+    }
+    const wide = i % cols < cols - 1 && (film[base + i + 1] | film[base + SIZE + i + 1] << 8) === 0;
+    g.fillStyle = palette[colour];
+    if (code >= 0x2500 && code < 0x2580) {     // draw box lines edge to edge
+      const mx = x + 4.5, my = y + 9.5, c = String.fromCharCode(code);
+      if (c !== "─") g.fillRect(mx, y, 1, c === "└" ? 10.5 : CH);
+      if (c !== "│") g.fillRect(c === "─" ? x : mx, my, c === "─" ? CW : CW - 4.5, 1);
+      continue;
+    }
+    g.font = (style & 16 ? "700 " : "400 ") + (wide ? "17px " + KANA : "15.5px " + FONT);
+    g.fillText(String.fromCharCode(code), x + (wide ? CW : CW / 2), y + CH / 2 + 1);
+    if (style & 32) g.fillRect(x, y + CH - 1.5, wide ? CW * 2 : CW, 1);
+  }
+  ink.forEach((path, i) => { g.fillStyle = palette[i]; g.fill(path); });
+  $("scrub").value = frame;
+  const clock = n => (n / 60 | 0) + ":" + String(n % 60 | 0).padStart(2, "0");
+  $("time").textContent = clock(frame / fps) + " / " + clock(frames / fps);
+  $("scrub").setAttribute("aria-valuetext", $("time").textContent);
+  let here = 0;
+  chapters.forEach((c, i) => { if (c[1] <= frame) here = i; });
+  [...document.querySelectorAll("nav button")].forEach((b, i) =>
+    i === here ? b.setAttribute("aria-current", "true") : b.removeAttribute("aria-current"));
+}
+
+function seek(n) {
+  frame = Math.max(0, Math.min(frames - 1, Math.round(n)));
+  origin = performance.now() - frame * 1000 / fps;
+  draw();
+}
+
+function setPlaying(on) {
+  playing = on;
+  $("toggle").setAttribute("aria-label", on ? "一時停止" : "再生");
+  $("toggle").querySelector("path").setAttribute("d", on ? PAUSE : PLAY);
+  seek(frame);
+}
+
+function tick(now) {
+  if (playing) {
+    let n = Math.floor((now - origin) * fps / 1000);
+    if (n >= frames) { n %= frames; origin = now - n * 1000 / fps; }
+    if (n >= 0) frame = n;
+    draw();
+  }
+  requestAnimationFrame(tick);
+}
+
+function jump(dir) {
+  const starts = chapters.map(c => c[1]);
+  seek(dir > 0 ? starts.find(s => s > frame) ?? 0 : starts.filter(s => s < frame - fps).pop() ?? 0);
+}
+
+chapters.forEach(([name, start]) => {
+  const b = document.createElement("button");
+  b.textContent = name;
+  b.onclick = () => seek(start);
+  document.querySelector("nav").append(b);
+});
+$("scrub").max = frames - 1;
+$("scrub").oninput = e => seek(+e.target.value);
+$("toggle").onclick = canvas.onclick = () => setPlaying(!playing);
+addEventListener("keydown", e => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const slider = e.target === $("scrub");
+  if (e.key === " " && e.target.tagName !== "BUTTON") setPlaying(!playing);
+  else if (e.key === "ArrowRight" && !slider) seek(frame + 2 * fps);
+  else if (e.key === "ArrowLeft" && !slider) seek(frame - 2 * fps);
+  else if (e.key === "]") jump(1);
+  else if (e.key === "[") jump(-1);
+  else return;
+  e.preventDefault();
+});
+document.addEventListener("visibilitychange", () => { if (!document.hidden) seek(frame); });
+
+decode().then(data => {
+  film = data;
+  resize();
+  new ResizeObserver(resize).observe(canvas.parentElement);
+  // #t=34.5 opens paused on a still
+  const still = /^#t=([\d.]+)$/.exec(location.hash);
+  if (still) frame = Math.min(frames - 1, Math.round(still[1] * fps));
+  setPlaying(!still && !matchMedia("(prefers-reduced-motion: reduce)").matches);
+  document.documentElement.dataset.ready = "1";
+  requestAnimationFrame(tick);
+}).catch(() => { $("time").textContent = "このブラウザでは再生できません"; });
+</script>
+</body>
+</html>

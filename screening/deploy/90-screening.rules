@@ -1,0 +1,4 @@
+# Optional Linux auditd rules for the installed 64-bit screening binary.
+-a always,exit -F arch=b64 -F exe=/usr/local/libexec/screening -F exit=-EACCES -k screening_denied
+-a always,exit -F arch=b64 -F exe=/usr/local/libexec/screening -F exit=-EPERM -k screening_denied
+-a always,exit -F arch=b64 -F exe=/usr/local/libexec/screening -F exit=-EROFS -k screening_denied

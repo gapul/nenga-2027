@@ -1,0 +1,6 @@
+@font-face{font-family:CalendarDots;unicode-range:U+2800-28FF;src:url(data:font/woff;base64,{{font}}) format('woff')}body{margin:0;display:grid;place-items:center;min-height:100dvh;background:#0a0a09;color:#f1e8d2}
+pre{margin:0;font:min(2vw,2.62dvh,25px)/1.2 CalendarDots,Menlo,Consolas,monospace;width:48em;white-space:normal;font-variant-ligatures:none;text-size-adjust:none;-webkit-text-size-adjust:none}
+pre>span{display:block;height:1.2em;white-space:pre}
+pre span span{display:inline-block;width:.6em;text-align:center;vertical-align:top}
+pre span .wide{width:1.2em;font-family:"Noto Sans CJK JP","Hiragino Sans","Yu Gothic",sans-serif}
+::selection{background:#544f46;color:white}
